@@ -1,10 +1,6 @@
-import {useState} from 'react';
 import {motion} from 'motion/react';
-import {Copy, Edit3, HeartHandshake} from 'lucide-react';
+import {Edit3, HeartHandshake} from 'lucide-react';
 import {
-  buildSummaryText,
-  COPY_BUTTON_LABEL,
-  COPY_SUCCESS_MESSAGE,
   STATEMENTS,
   THANK_YOU_MESSAGE,
   type QuestionnaireFormState,
@@ -16,43 +12,6 @@ interface SummaryScreenProps {
 }
 
 export function SummaryScreen({formState, onEditAnswers}: SummaryScreenProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    const summaryText = buildSummaryText(formState);
-    let success = false;
-
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(summaryText);
-        success = true;
-      } catch {
-        success = false;
-      }
-    }
-
-    if (!success) {
-      const textarea = document.createElement('textarea');
-      textarea.value = summaryText;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        success = document.execCommand('copy');
-      } catch {
-        success = false;
-      } finally {
-        document.body.removeChild(textarea);
-      }
-    }
-
-    if (success) {
-      setCopied(true);
-    }
-  };
-
   return (
     <motion.div
       initial={{opacity: 0, y: 10}}
@@ -68,33 +27,6 @@ export function SummaryScreen({formState, onEditAnswers}: SummaryScreenProps) {
         <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed text-balance max-w-2xl mx-auto">
           {THANK_YOU_MESSAGE}
         </h1>
-      </section>
-
-      {/* Primary Copy Action Area */}
-      <section className="rounded-2xl bg-white p-6 sm:p-8 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] space-y-4">
-        <div className="flex flex-col items-center gap-3">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="w-full sm:w-auto min-w-[280px] min-h-[52px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] active:scale-[0.99] px-7 py-3.5 text-base font-semibold text-white shadow-[0_6px_20px_-4px_rgba(16,185,129,0.35)] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 whitespace-nowrap"
-          >
-            <Copy className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{COPY_BUTTON_LABEL}</span>
-          </button>
-
-          {copied && (
-            <motion.div
-              role="status"
-              aria-live="polite"
-              initial={{opacity: 0, y: 4}}
-              animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.18}}
-              className="w-full rounded-xl bg-[#ECFDF5] border border-[#6EE7B7] px-4 py-3 text-center text-sm sm:text-base font-semibold text-[#065F46]"
-            >
-              {COPY_SUCCESS_MESSAGE}
-            </motion.div>
-          )}
-        </div>
       </section>
 
       {/* Clean Text Summary Card (Word-Only, Zero Scores or Numbers) */}

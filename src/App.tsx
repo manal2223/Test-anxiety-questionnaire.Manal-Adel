@@ -1,6 +1,8 @@
 import {useRef, useState, type FormEvent} from 'react';
 import {MotionConfig} from 'motion/react';
-import {AlertCircle, Send} from 'lucide-react';
+import {AlertCircle, Lock, Send} from 'lucide-react';
+import {AdminDashboard} from './components/AdminDashboard';
+import {AdminPinModal} from './components/AdminPinModal';
 import {QuestionRow} from './components/QuestionRow';
 import {SummaryScreen} from './components/SummaryScreen';
 import {
@@ -15,6 +17,7 @@ import {
   type GenderOption,
   type QuestionnaireFormState,
 } from './data/questionnaire';
+import {submitQuestionnaireResponse} from './lib/submissions';
 
 const INITIAL_FORM_STATE: QuestionnaireFormState = {
   studentName: '',
@@ -46,7 +49,13 @@ function buildGentleValidationMessage(
 export default function App() {
   const [formState, setFormState] = useState<QuestionnaireFormState>(INITIAL_FORM_STATE);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [isDashboardUnlocked, setIsDashboardUnlocked] = useState(false);
+
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const missingName = hasAttemptedSubmit && !formState.studentName.trim();
@@ -59,10 +68,12 @@ export default function App() {
 
   const handleNameChange = (value: string) => {
     setFormState((prev) => ({...prev, studentName: value}));
+    if (submitError) setSubmitError(null);
   };
 
   const handleGenderSelect = (gender: GenderOption) => {
     setFormState((prev) => ({...prev, gender}));
+    if (submitError) setSubmitError(null);
   };
 
   const handleStatementSelect = (statementId: number, choice: AnswerChoice) => {
@@ -73,10 +84,12 @@ export default function App() {
         [statementId]: choice,
       },
     }));
+    if (submitError) setSubmitError(null);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setSubmitError(null);
 
     const needsName = !formState.studentName.trim();
     const needsGender = formState.gender === null;
@@ -107,8 +120,19 @@ export default function App() {
     }
 
     setHasAttemptedSubmit(false);
-    setIsSubmitted(true);
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    setIsSubmitting(true);
+
+    try {
+      await submitQuestionnaireResponse(formState);
+      setIsSubmitted(true);
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } catch {
+      setSubmitError(
+        'تعذر حفظ الإجابات حالياً بسبب الاتصال، يرجى المحاولة مرة أخرى بعد لحظات.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleEditAnswers = () => {
@@ -116,15 +140,28 @@ export default function App() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
+  if (isDashboardUnlocked) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AdminDashboard
+          onExit={() => {
+            setIsDashboardUnlocked(false);
+            window.scrollTo({top: 0, behavior: 'smooth'});
+          }}
+        />
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#F8FAFC] relative">
+      <div className="min-h-screen bg-[#F8FAFC] relative flex flex-col">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,_rgba(14,165,233,0.08)_0%,_rgba(16,185,129,0.04)_45%,_transparent_75%)]"
         />
 
-        <main className="relative mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+        <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
           {isSubmitted ? (
             <SummaryScreen
               formState={formState}
@@ -174,6 +211,7 @@ export default function App() {
                       id="student-name-input"
                       type="text"
                       required
+                      maxLength={120}
                       value={formState.studentName}
                       onChange={(e) => handleNameChange(e.target.value)}
                       placeholder="اكتب اسمك أو الرمز الخاص بك هنا..."
@@ -274,6 +312,7 @@ export default function App() {
                 <textarea
                   id="open-feedback-input"
                   rows={3}
+                  maxLength={1500}
                   value={formState.openFeedback}
                   onChange={(e) =>
                     setFormState((prev) => ({...prev, openFeedback: e.target.value}))
@@ -284,8 +323,8 @@ export default function App() {
               </section>
 
               {/* Fifth: Gentle Validation Notice & Submit Action */}
-              <section className="pt-1 pb-6 space-y-4">
-                {hasMissingFields && (
+              <section className="pt-1 pb-4 space-y-4">
+                {(hasMissingFields || submitError) && (
                   <div
                     role="alert"
                     className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-5 py-4 flex items-start gap-3 text-[#92400E]"
@@ -295,11 +334,12 @@ export default function App() {
                       aria-hidden="true"
                     />
                     <p className="text-sm sm:text-[15px] font-medium leading-relaxed">
-                      {buildGentleValidationMessage(
-                        missingName,
-                        missingGender,
-                        missingStatementIds,
-                      )}
+                      {submitError ??
+                        buildGentleValidationMessage(
+                          missingName,
+                          missingGender,
+                          missingStatementIds,
+                        )}
                     </p>
                   </div>
                 )}
@@ -307,10 +347,13 @@ export default function App() {
                 <div className="flex flex-col items-center gap-3">
                   <button
                     type="submit"
-                    className="w-full sm:w-auto min-w-[280px] min-h-[54px] inline-flex items-center justify-center gap-2.5 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] active:scale-[0.99] px-8 py-4 text-base sm:text-lg font-bold text-white shadow-[0_8px_24px_-6px_rgba(14,165,233,0.45)] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] focus-visible:ring-offset-2 whitespace-nowrap"
+                    disabled={isSubmitting}
+                    className="w-full sm:w-auto min-w-[280px] min-h-[54px] inline-flex items-center justify-center gap-2.5 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-70 active:scale-[0.99] px-8 py-4 text-base sm:text-lg font-bold text-white shadow-[0_8px_24px_-6px_rgba(14,165,233,0.45)] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] focus-visible:ring-offset-2 whitespace-nowrap"
                   >
                     <Send className="h-5 w-5 shrink-0 rtl:-scale-x-100" aria-hidden="true" />
-                    <span>{SUBMIT_BUTTON_LABEL}</span>
+                    <span>
+                      {isSubmitting ? 'جاري حفظ إجاباتك...' : SUBMIT_BUTTON_LABEL}
+                    </span>
                   </button>
 
                   <p className="text-xs sm:text-sm text-slate-500 text-center">
@@ -321,6 +364,28 @@ export default function App() {
             </form>
           )}
         </main>
+
+        {/* Discreet, unobtrusive footer entry point at the very bottom */}
+        <footer className="mt-16 pb-6 pt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setIsPinModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+          >
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            <span>لوحة التحكم</span>
+          </button>
+        </footer>
+
+        <AdminPinModal
+          isOpen={isPinModalOpen}
+          onClose={() => setIsPinModalOpen(false)}
+          onUnlock={() => {
+            setIsPinModalOpen(false);
+            setIsDashboardUnlocked(true);
+            window.scrollTo({top: 0, behavior: 'smooth'});
+          }}
+        />
       </div>
     </MotionConfig>
   );

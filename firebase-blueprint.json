@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Questionnaire Submission",
+      "description": "A single student response to the 10-item Test Anxiety Questionnaire and optional open feedback.",
+      "type": "object",
+      "properties": {
+        "studentName": {
+          "type": "string",
+          "description": "Student name or private code",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "description": "Student gender",
+          "enum": ["ذكر", "أنثى"]
+        },
+        "answers": {
+          "type": "object",
+          "description": "Map of statement numbers 1 through 10 to word-only choice responses (دائماً, أحياناً, نادراً)"
+        },
+        "openFeedback": {
+          "type": "string",
+          "description": "Optional open-ended reflection from the student",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of when the submission was recorded"
+        }
+      },
+      "required": ["studentName", "gender", "answers", "openFeedback", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized teacher/researcher account allowed to view questionnaire submissions.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/Submission"
+      },
+      "description": "Stores real student questionnaire submissions. Public create with strict schema validation; admin-only read and delete."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Stores authorized admin UIDs for dashboard access."
+    }
+  }
+}

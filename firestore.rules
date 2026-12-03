@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'manalnoeman22@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidChoice(val) {
+      return val is string && val in ['دائماً', 'أحياناً', 'نادراً'];
+    }
+
+    function isValidAnswersMap(answers) {
+      return answers is map
+        && answers.keys().hasAll(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
+        && answers.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
+        && isValidChoice(answers['1'])
+        && isValidChoice(answers['2'])
+        && isValidChoice(answers['3'])
+        && isValidChoice(answers['4'])
+        && isValidChoice(answers['5'])
+        && isValidChoice(answers['6'])
+        && isValidChoice(answers['7'])
+        && isValidChoice(answers['8'])
+        && isValidChoice(answers['9'])
+        && isValidChoice(answers['10']);
+    }
+
+    function isValidSubmission(data) {
+      return data is map
+        && data.keys().hasAll(['studentName', 'gender', 'answers', 'openFeedback', 'createdAt'])
+        && data.keys().hasOnly(['studentName', 'gender', 'answers', 'openFeedback', 'createdAt'])
+        && data.studentName is string
+        && data.studentName.size() >= 1
+        && data.studentName.size() <= 120
+        && data.gender is string
+        && data.gender in ['ذكر', 'أنثى']
+        && isValidAnswersMap(data.answers)
+        && data.openFeedback is string
+        && data.openFeedback.size() <= 1500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data is map
+        && data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isValidId(submissionId) && isValidSubmission(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+  }
+}
