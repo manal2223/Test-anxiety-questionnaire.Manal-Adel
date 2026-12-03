@@ -1,0 +1,6 @@
+{
+  "name": "استبيان قلق الاختبارات",
+  "description": "استبيان تفاعلي هادئ ومريح للطلاب للتعبير عن مشاعرهم قبل وأثناء الاختبارات بكل سرية وطمأنينة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
