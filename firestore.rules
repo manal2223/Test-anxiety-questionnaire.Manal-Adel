@@ -15,25 +15,6 @@ service cloud.firestore {
       return request.resource.data;
     }
 
-    function existing() {
-      return resource.data;
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedAdminEmail() {
-      return isSignedIn()
-        && request.auth.token.email == 'manalnoeman22@gmail.com'
-        && request.auth.token.email_verified == true;
-    }
-
-    function isAdmin() {
-      return isVerifiedAdminEmail()
-        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
-    }
-
     function isValidChoice(val) {
       return val is string && val in ['دائماً', 'أحياناً', 'نادراً'];
     }
@@ -69,32 +50,12 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidAdminUser(data) {
-      return data is map
-        && data.keys().hasAll(['email', 'createdAt'])
-        && data.keys().hasOnly(['email', 'createdAt'])
-        && data.email is string
-        && data.email.size() >= 3
-        && data.email.size() <= 254
-        && data.createdAt is timestamp;
-    }
-
-    match /admins/{adminId} {
-      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
-      allow list: if isVerifiedAdminEmail();
-      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
-      allow update: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['email'])
-        && incoming().createdAt == existing().createdAt;
-      allow delete: if isValidId(adminId) && isAdmin();
-    }
-
     match /submissions/{submissionId} {
-      allow get: if isValidId(submissionId) && isAdmin();
-      allow list: if isVerifiedAdminEmail();
+      allow get: if isValidId(submissionId);
+      allow list: if true;
       allow create: if isValidId(submissionId) && isValidSubmission(incoming()) && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(submissionId) && isAdmin();
+      allow delete: if isValidId(submissionId);
     }
   }
 }

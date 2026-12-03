@@ -32,23 +32,6 @@
         }
       },
       "required": ["studentName", "gender", "answers", "openFeedback", "createdAt"]
-    },
-    "AdminUser": {
-      "title": "Admin User",
-      "description": "Authorized teacher/researcher account allowed to view questionnaire submissions.",
-      "type": "object",
-      "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["email", "createdAt"]
     }
   },
   "firestore": {
@@ -56,13 +39,7 @@
       "schema": {
         "$ref": "#/entities/Submission"
       },
-      "description": "Stores real student questionnaire submissions. Public create with strict schema validation; admin-only read and delete."
-    },
-    "/admins/{adminId}": {
-      "schema": {
-        "$ref": "#/entities/AdminUser"
-      },
-      "description": "Stores authorized admin UIDs for dashboard access."
+      "description": "Stores real student questionnaire submissions with strict schema validation."
     }
   }
 }
